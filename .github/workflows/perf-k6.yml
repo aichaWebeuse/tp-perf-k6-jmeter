@@ -1,0 +1,35 @@
+name: Performance Tests (k6)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  k6-load-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cloner le dépôt
+        uses: actions/checkout@v4
+
+      - name: Démarrer les services avec Docker Compose
+        run: docker compose up -d --wait
+
+      - name: Installer Grafana k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/grafana-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys 379CE192D401AB61
+          echo "deb [signed-by=/usr/share/keyrings/grafana-archive-keyring.gpg] https://deb.grafana.com stable main" | sudo tee /etc/apt/sources.list.d/grafana.list
+          sudo apt-get update && sudo apt-get install -y k6
+
+      - name: Exécuter le scénario ramp-up
+        run: k6 run -e BASE_URL=http://localhost:3000 load-tests/k6/scripts/ramp-up.js
+
+      - name: Exécuter le scénario spike
+        run: k6 run -e BASE_URL=http://localhost:3000 load-tests/k6/scripts/spike.js
+
+      - name: Arrêter les conteneurs
+        if: always()
+        run: docker compose down -v

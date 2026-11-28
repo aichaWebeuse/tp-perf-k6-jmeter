@@ -1,0 +1,46 @@
+### `docs/openapi.yaml`
+
+```yaml
+openapi: 3.0.3
+info:
+  title: SUT API - Performance Testing Target
+  version: 1.0.0
+  description: Endpoints exposés par sut-api pour les tests fonctionnels, de charge et d'observabilité.
+servers:
+  - url: http://localhost:3000
+    description: Environnement local
+paths:
+  /items:
+    get:
+      summary: Liste les éléments
+      responses:
+        "200":
+          description: Liste retournée avec succès
+  /transactions:
+    post:
+      summary: Crée une transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - amount
+                - currency
+              properties:
+                amount:
+                  type: number
+                  example: 1500
+                currency:
+                  type: string
+                  example: XOF
+      responses:
+        "201":
+          description: Transaction créée
+  /metrics:
+    get:
+      summary: Expose les métriques Prometheus
+      responses:
+        "200":
+          description: Métriques au format texte Prometheus (api_http_requests_total, api_http_duration_avg_ms)
