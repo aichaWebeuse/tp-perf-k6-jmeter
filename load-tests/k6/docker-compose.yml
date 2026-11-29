@@ -1,6 +1,6 @@
 services:
   api:
-    build: ./api
+    build: ../../api
     container_name: sut-api
     ports:
       - "3000:3000"
@@ -15,7 +15,7 @@ services:
     image: prom/prometheus:v2.53.0
     container_name: observability-prometheus
     volumes:
-      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ../../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
       - "9090:9090"
     restart: unless-stopped
