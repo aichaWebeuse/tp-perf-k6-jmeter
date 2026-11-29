@@ -31,12 +31,8 @@ jobs:
           done
 
       - name: Installer k6
-        run: |
-          gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5B3200D570090BD7CE09D701E4FEA0514D402D9
-          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update
-          sudo apt-get install -y k6
-
+        uses: grafana/setup-k6-action@v1
+        
       - name: Exécuter le scénario ramp-up
         run: |
           k6 run -e BASE_URL=http://localhost:3000 load-tests/k6/scripts/ramp-up.js
