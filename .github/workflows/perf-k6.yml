@@ -1,4 +1,4 @@
-name: k6 Performance Tests
+name: tests de charge k6
 
 on:
   push:
@@ -7,51 +7,45 @@ on:
     branches: [ main ]
 
 jobs:
-  k6-test:
-    name: Run k6 Load Tests
+  k6-load-tests:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Cloner le dépôt
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Start Docker Compose Stack (k6)
+      - name: Démarrer les services avec Docker Compose
         run: |
-          docker compose -f load-tests/k6/docker-compose.yml down --remove-orphans || true
           docker compose -f load-tests/k6/docker-compose.yml up -d --build
 
-      - name: Wait for API to be healthy
+      - name: Attendre que l'API soit prête
         run: |
-          echo "Waiting for sut-api to respond..."
+          echo "Attente de sut-api sur le port 3000..."
           for i in $(seq 1 30); do
             code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/ || true)
             if [ "$code" != "000" ]; then
-              echo "sut-api responded with HTTP $code"
+              echo "sut-api a répondu avec HTTP $code"
               break
             fi
             sleep 2
           done
-          docker compose -f load-tests/k6/docker-compose.yml logs api
 
-      - name: Install k6
+      - name: Installer k6
         run: |
           gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5B3200D570090BD7CE09D701E4FEA0514D402D9
           echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
           sudo apt-get update
           sudo apt-get install -y k6
 
-      - name: Run k6 Ramp-Up Scenario
+      - name: Exécuter le scénario ramp-up
         run: |
           k6 run -e BASE_URL=http://localhost:3000 load-tests/k6/scripts/ramp-up.js
 
-      - name: Run k6 Spike Scenario
+      - name: Exécuter le scénario spike
         run: |
           k6 run -e BASE_URL=http://localhost:3000 load-tests/k6/scripts/spike.js
 
-      - name: Stop Docker Compose Stack
+      - name: Arrêter les conteneurs
         if: always()
         run: |
-          docker compose -f load-tests/k6/docker-compose.yml down --remove-orphans
+          docker compose -f load-tests/k6/docker-compose.yml down -v --remove-orphans
