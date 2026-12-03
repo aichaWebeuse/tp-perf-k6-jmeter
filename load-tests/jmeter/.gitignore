@@ -1,0 +1,7 @@
+# Résultats bruts et rapports générés (volumineux)
+results/*
+!results/.gitkeep
+reports/*
+!reports/.gitkeep
+# Pour versionner un rapport de référence pour la soutenance :
+#   git add -f load-tests/jmeter/reports/<nom-du-rapport>

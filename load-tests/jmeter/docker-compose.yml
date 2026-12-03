@@ -1,0 +1,21 @@
+# Stack JMeter
+# On INCLUT la stack k6 au lieu de la copier : JMeter et k6 testent ainsi
+# exactement le même SUT (même API, mêmes limites CPU/RAM, même Prometheus/Grafana).
+# Nécessite Docker Compose >= 2.20.
+include:
+  - ../k6/docker-compose.yml
+
+services:
+  jmeter:
+    build: .
+    image: tp-perf/jmeter:5.5
+    profiles: ["runner"]          # ne démarre pas avec "up" : on le lance à la demande avec "run"
+    depends_on:
+      - api
+    working_dir: /tests
+    environment:
+      JVM_XMN: "128"
+      JVM_XMS: "512"
+      JVM_XMX: "1024"
+    volumes:
+      - ./:/tests

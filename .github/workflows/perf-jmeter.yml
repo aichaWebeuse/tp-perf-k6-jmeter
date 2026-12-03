@@ -1,0 +1,38 @@
+name: tests de charge JMeter
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'load-tests/jmeter/**', 'load-tests/k6/docker-compose.yml', 'api/**', '.github/workflows/perf-jmeter.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'load-tests/jmeter/**', 'load-tests/k6/docker-compose.yml', 'api/**', '.github/workflows/perf-jmeter.yml' ]
+  workflow_dispatch:
+
+jobs:
+  jmeter-load-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Cloner le dépôt
+        uses: actions/checkout@v4
+
+      - name: Exécuter le scénario smoke
+        run: bash load-tests/jmeter/run.sh smoke
+
+      - name: Exécuter le scénario ramp-up
+        run: bash load-tests/jmeter/run.sh ramp-up
+
+      - name: Exécuter le scénario spike
+        run: bash load-tests/jmeter/run.sh spike
+
+      - name: Publier les rapports HTML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-jmeter
+          path: load-tests/jmeter/reports/
+
+      - name: Arrêter les conteneurs
+        if: always()
+        run: docker compose -f load-tests/jmeter/docker-compose.yml down -v --remove-orphans
