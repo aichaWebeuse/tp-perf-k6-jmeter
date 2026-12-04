@@ -21,3 +21,23 @@ services:
       JVM_XMX: "1024"
     volumes:
       - ./:/tests                 # JMeter y écrit sous l'identité du propriétaire du dossier (docker-entrypoint.sh)
+
+  # GUI JMeter dans le navigateur, pour concevoir et déboguer les plans (pas pour mesurer).
+  #   docker compose -f load-tests/jmeter/docker-compose.yml --profile gui up --build jmeter-gui
+  #   puis http://localhost:6080/vnc.html  (autre plan : PLAN=spike devant la commande)
+  jmeter-gui:
+    build:
+      context: .
+      target: gui                 # étape "gui" du Dockerfile = runner + bureau virtuel noVNC
+    image: tp-perf/jmeter-gui:5.5
+    profiles: ["gui"]
+    depends_on:
+      - api
+    working_dir: /tests
+    environment:
+      PLAN: ${PLAN:-smoke}
+      RESOLUTION: ${RESOLUTION:-1600x900}
+    ports:
+      - "127.0.0.1:6080:6080"     # VNC sans mot de passe : jamais exposé au réseau local
+    volumes:
+      - ./:/tests                 # les plans enregistrés depuis la GUI arrivent dans plans/
