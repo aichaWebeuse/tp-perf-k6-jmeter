@@ -3,35 +3,45 @@ name: tests de charge JMeter
 on:
   push:
     branches: [ main ]
-    paths: [ 'load-tests/jmeter/**', 'load-tests/k6/docker-compose.yml', 'api/**', '.github/workflows/perf-jmeter.yml' ]
+    paths: [ 'load-tests/jmeter/**', 'load-tests/k6/docker-compose.yml', 'api/**', 'observability/**', '.github/workflows/perf-jmeter.yml' ]
   pull_request:
     branches: [ main ]
-    paths: [ 'load-tests/jmeter/**', 'load-tests/k6/docker-compose.yml', 'api/**', '.github/workflows/perf-jmeter.yml' ]
+    paths: [ 'load-tests/jmeter/**', 'load-tests/k6/docker-compose.yml', 'api/**', 'observability/**', '.github/workflows/perf-jmeter.yml' ]
   workflow_dispatch:
 
 jobs:
   jmeter-load-tests:
     runs-on: ubuntu-latest
+    # Trois scénarios d'environ 1 min chacun : au-delà, quelque chose est bloqué.
+    timeout-minutes: 20
 
     steps:
       - name: Cloner le dépôt
         uses: actions/checkout@v4
 
+      # Chaque scénario s'exécute même si le précédent a dépassé ses seuils
+      # (!cancelled()) : un échec n'en masque pas d'autres. Le job reste en échec.
       - name: Exécuter le scénario smoke
         run: bash load-tests/jmeter/run.sh smoke
 
       - name: Exécuter le scénario ramp-up
+        if: ${{ !cancelled() }}
         run: bash load-tests/jmeter/run.sh ramp-up
 
       - name: Exécuter le scénario spike
+        if: ${{ !cancelled() }}
         run: bash load-tests/jmeter/run.sh spike
 
-      - name: Publier les rapports HTML
-        if: always()
+      # Rapports HTML + résultats bruts (.jtl) et journaux JMeter, utiles pour diagnostiquer un échec
+      - name: Publier les rapports et résultats
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: rapports-jmeter
-          path: load-tests/jmeter/reports/
+          path: |
+            load-tests/jmeter/reports/
+            load-tests/jmeter/results/
+          if-no-files-found: warn
 
       - name: Arrêter les conteneurs
         if: always()

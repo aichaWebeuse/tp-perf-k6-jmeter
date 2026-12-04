@@ -7,7 +7,9 @@ include:
 
 services:
   jmeter:
-    build: .
+    build:
+      context: .
+      target: runner              # étape "runner" du Dockerfile (ligne de commande)
     image: tp-perf/jmeter:5.5
     profiles: ["runner"]          # ne démarre pas avec "up" : on le lance à la demande avec "run"
     depends_on:
@@ -17,5 +19,29 @@ services:
       JVM_XMN: "128"
       JVM_XMS: "512"
       JVM_XMX: "1024"
+      # L'image d'origine impose Europe/Amsterdam : rapport HTML et journaux décalés d'une heure
+      # par rapport à Grafana et à l'horloge. Heure du Sénégal par défaut (UTC+0), ou $TZ de l'hôte.
+      TZ: ${TZ:-Africa/Dakar}
     volumes:
-      - ./:/tests
+      - ./:/tests                 # JMeter y écrit sous l'identité du propriétaire du dossier (docker-entrypoint.sh)
+
+  # GUI JMeter dans le navigateur, pour concevoir et déboguer les plans (pas pour mesurer).
+  #   docker compose -f load-tests/jmeter/docker-compose.yml --profile gui up --build jmeter-gui
+  #   puis http://localhost:6080/vnc.html  (autre plan : PLAN=spike devant la commande)
+  jmeter-gui:
+    build:
+      context: .
+      target: gui                 # étape "gui" du Dockerfile = runner + bureau virtuel noVNC
+    image: tp-perf/jmeter-gui:5.5
+    profiles: ["gui"]
+    depends_on:
+      - api
+    working_dir: /tests
+    environment:
+      PLAN: ${PLAN:-smoke}
+      TZ: ${TZ:-Africa/Dakar}
+      RESOLUTION: ${RESOLUTION:-1600x900}
+    ports:
+      - "127.0.0.1:6080:6080"     # VNC sans mot de passe : jamais exposé au réseau local
+    volumes:
+      - ./:/tests                 # les plans enregistrés depuis la GUI arrivent dans plans/
