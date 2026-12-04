@@ -7,7 +7,9 @@ include:
 
 services:
   jmeter:
-    build: .
+    build:
+      context: .
+      target: runner              # étape "runner" du Dockerfile (ligne de commande)
     image: tp-perf/jmeter:5.5
     profiles: ["runner"]          # ne démarre pas avec "up" : on le lance à la demande avec "run"
     depends_on:
@@ -18,4 +20,4 @@ services:
       JVM_XMS: "512"
       JVM_XMX: "1024"
     volumes:
-      - ./:/tests
+      - ./:/tests                 # JMeter y écrit sous l'identité du propriétaire du dossier (docker-entrypoint.sh)
