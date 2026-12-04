@@ -2,7 +2,7 @@
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.5">
   <hashTree>
     <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="spike - équivalent de k6/scripts/spike.js" enabled="true">
-      <stringProp name="TestPlan.comments">Stages k6 : 0-&gt;5 (10 s), 5-&gt;80 (5 s), 80 maintenu (15 s), 80-&gt;5 (5 s), 5-&gt;0 (10 s). Ultimate Thread Group (plugin jpgc-casutg). Seuils : erreurs&lt;5%, p95&lt;800 ms.</stringProp>
+      <stringProp name="TestPlan.comments">Stages k6 : 1-&gt;5 (10 s ; k6 démarre à 1 VU, startVUs), 5-&gt;80 (5 s), 80 maintenu (15 s), 80-&gt;5 (5 s), 5-&gt;0 (10 s). Ultimate Thread Group (plugin jpgc-casutg). Seuils : erreurs&lt;5%, p95&lt;800 ms.</stringProp>
       <boolProp name="TestPlan.functional_mode">false</boolProp>
       <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
       <boolProp name="TestPlan.serialize_threadgroups">false</boolProp>
@@ -36,13 +36,20 @@
       <kg.apc.jmeter.threads.UltimateThreadGroup guiclass="kg.apc.jmeter.threads.UltimateThreadGroupGui" testclass="kg.apc.jmeter.threads.UltimateThreadGroup" testname="Pic 5&gt;80&gt;5 VU (45 s)" enabled="true">
         <collectionProp name="ultimatethreadgroupdata">
           <collectionProp name="row0">
-            <stringProp name="c0">5</stringProp>
+            <stringProp name="c0">1</stringProp>
+            <stringProp name="c1">0</stringProp>
+            <stringProp name="c2">0</stringProp>
+            <stringProp name="c3">45</stringProp>
+            <stringProp name="c4">0</stringProp>
+          </collectionProp>
+          <collectionProp name="row1">
+            <stringProp name="c0">4</stringProp>
             <stringProp name="c1">0</stringProp>
             <stringProp name="c2">10</stringProp>
             <stringProp name="c3">25</stringProp>
-            <stringProp name="c4">10</stringProp>
+            <stringProp name="c4">8</stringProp>
           </collectionProp>
-          <collectionProp name="row1">
+          <collectionProp name="row2">
             <stringProp name="c0">75</stringProp>
             <stringProp name="c1">10</stringProp>
             <stringProp name="c2">5</stringProp>
@@ -50,6 +57,7 @@
             <stringProp name="c4">5</stringProp>
           </collectionProp>
         </collectionProp>
+        <stringProp name="TestPlan.comments">Lignes additives (threads, délai, montée, maintien, descente, en s). Ligne 1 : le VU de départ de k6 (startVUs = 1), présent de 0 à 45 s ; sans elle, l'UTG part de 0 thread et lance le 1er après un intervalle. Ligne 2 : +4 de 0 à 10 s (1-&gt;5), arrêtés à 37, 39, 41 et 43 s. Ligne 3 : +75 de 10 à 15 s (5-&gt;80), maintenus jusqu'à 30 s, arrêtés de 30 à 35 s. Même planning que k6, VU par VU.</stringProp>
         <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller" enabled="true">
           <boolProp name="LoopController.continue_forever">false</boolProp>
           <intProp name="LoopController.loops">-1</intProp>
