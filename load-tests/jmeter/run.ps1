@@ -1,5 +1,4 @@
-﻿# Lance un scenario JMeter contre sut-api (version Windows / PowerShell)
-# Usage depuis la racine du depot :
+﻿# Usage depuis la racine du depot :
 #   powershell -ExecutionPolicy Bypass -File load-tests\jmeter\run.ps1 smoke
 param(
   [ValidateSet('smoke', 'ramp-up', 'spike')]
