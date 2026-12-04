@@ -19,6 +19,9 @@ services:
       JVM_XMN: "128"
       JVM_XMS: "512"
       JVM_XMX: "1024"
+      # L'image d'origine impose Europe/Amsterdam : rapport HTML et journaux décalés d'une heure
+      # par rapport à Grafana et à l'horloge. Heure du Sénégal par défaut (UTC+0), ou $TZ de l'hôte.
+      TZ: ${TZ:-Africa/Dakar}
     volumes:
       - ./:/tests                 # JMeter y écrit sous l'identité du propriétaire du dossier (docker-entrypoint.sh)
 
@@ -36,6 +39,7 @@ services:
     working_dir: /tests
     environment:
       PLAN: ${PLAN:-smoke}
+      TZ: ${TZ:-Africa/Dakar}
       RESOLUTION: ${RESOLUTION:-1600x900}
     ports:
       - "127.0.0.1:6080:6080"     # VNC sans mot de passe : jamais exposé au réseau local
