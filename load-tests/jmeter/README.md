@@ -95,13 +95,13 @@ Pendant les descentes, les lignes se relaient pour retirer les VU au rythme de k
 |---|---|
 | Requêtes, corps JSON, pauses, seuils | Identiques (corps de 32 octets vérifié sur la requête envoyée) |
 | Paliers | Corrigé : l'Ultimate Thread Group partait de 0 thread et lançait le 1er après un intervalle (+1,5 s pour ramp-up, +2 s pour spike), là où k6 a 1 VU dès t = 0. Vérifié sur le journal JMeter, thread par thread : le nombre de VU diffère de celui de k6 pendant 0,4 s sur 45 pour spike (avant : 5,2 s) et 1,8 s sur 50 pour ramp-up (avant : 13,2 s), jamais de plus de 1 VU. Le reste du ramp-up vient des paliers en secondes entières : la descente exacte de k6 demanderait 4,5 s sur une ligne |
-| Connexions TCP | Corrigé : l'Ultimate Thread Group ignore « Same user on each iteration » et rouvrait une connexion à chaque itération (spike : 5 656 connexions au lieu d'environ 80, p95 ×4) |
+| Connexions TCP | Corrigé : l'Ultimate Thread Group ignore « Same user on each iteration » et rouvrait une connexion à chaque itération (spike, campagne du 8 décembre : 5 314 connexions au lieu d'environ 80, p95 2 à 7 fois plus élevé selon la répétition) |
 | En-tête `Content-Type` | Corrigé : il partait aussi avec `GET /items` |
 | Assertion JSON | Désactivée : plus stricte que le `check` k6, et comptée comme erreur |
 | Percentiles du rapport | Corrigé : fenêtre des 20 000 derniers échantillons par défaut, désormais tous |
 | Définition du temps | **Écart inhérent** : le temps JMeter (*elapsed*) inclut l'établissement de la connexion, `http_req_duration` de k6 l'exclut. Le seuil JMeter est donc un peu plus strict |
 | Taux d'erreur | **Écart inhérent** : JMeter compte les assertions en échec, `http_req_failed` de k6 ne compte pas les `check` ratés. Plus strict aussi |
-| Démarrage à froid | **Écart inhérent** : les premières requêtes de chaque thread paient le démarrage de la JVM et la 1re résolution DNS (jusqu'à 280 ms). Sur le smoke (140 requêtes), ces 5 à 10 requêtes suffisent à fixer le p95 ; sans elles (« p95 au pic » de `compare.js`), il passe de 72 à 64 ms (k6 : 62 ms) |
+| Démarrage à froid | **Écart inhérent** : les premières requêtes de chaque thread paient le démarrage de la JVM et la 1re résolution DNS (jusqu'à 280 ms en JMeter 5.5, 134 ms en 5.6.3, et pas à chaque passage). Sur le smoke (140 requêtes), ces 5 à 10 requêtes suffisent à fixer le p95 ; sans elles (« p95 au pic » de `compare.js`), il passe de 71,1 à 65 ms (k6 : 62 ms) |
 
 ## Comparer k6 et JMeter sur une même machine
 
@@ -132,20 +132,24 @@ Lecture : les scénarios sont en **boucle fermée** (chaque VU attend la répons
 
 Résultats dans `results/compare-<date>/` : `tableau.md` (le tableau à reporter), `mesures.json`, données brutes des deux outils. `--reanalyser` recalcule le tableau depuis ces données brutes, sans relancer les tests.
 
-### Résultats obtenus (4 décembre 2026)
+### Résultats obtenus (8 décembre 2026, JMeter 5.6.3)
 
-Windows 10, 8 CPU logiques, Docker Desktop (VM de 4 vCPU), k6 2.4.0, JMeter 5.5 sur Java 8 (avant le passage à 5.6.3 sur Java 17). Trois répétitions, médianes ; temps hors établissement de connexion. Valables pour cette machine : à refaire sur toute autre.
+Windows 10, 8 CPU logiques, Docker Desktop (VM de 4 vCPU), k6 2.4.0, JMeter 5.6.3 sur Java 17. Trois répétitions, médianes [min-max] ; temps hors établissement de connexion. Valables pour cette machine : à refaire sur toute autre. Données : `results/compare-2026-12-08-05-16-12/`.
 
 | Scénario | Mesure | k6 | JMeter |
 |---|---|---|---|
-| smoke | requêtes / p95 / p95 au pic | 140 / 62,5 / 62,0 ms | 140 / 72,0 / 64,0 ms |
-| ramp-up | requêtes / p95 | 2 440 / 61,7 ms | 2 445 / 62,0 ms |
-| spike | requêtes / p95 / p95 au pic / max | 7 769 / 18,5 / 18,2 / 49 ms | 7 721 / 21,0 / 23,0 / 95 ms |
-| spike | CPU du générateur au pic | 37 % | 101 % |
+| smoke | requêtes / p95 / p95 au pic | 140 / 62,5 / 62,0 ms | 140 / 71,1 [65,0-103,6] / 65,0 ms |
+| ramp-up | requêtes / p95 | 2 440 / 62,2 ms | 2 435 / 63,0 ms |
+| spike | requêtes / p95 / p95 au pic / max | 7 734 / 21,0 [19,2-28,1] / 21,6 / 116 ms | 7 724 / 22,0 [22-31] / 23,0 / 124 ms |
+| spike | CPU du générateur au pic, moyen / max | 47 % / 81 % | 108 % / 247 % |
+| spike, `jmeter-reconnexion` | p95 / connexions TCP / CPU | | 140 ms [42-156] / 5 314 / 178 % |
 
 Ce qu'on en tire :
-- **ramp-up** : aucune différence mesurable.
-- **smoke** : l'écart de p95 vient du démarrage à froid de la JVM ; au pic, il tombe à 2 ms.
-- **spike** : il reste +2,5 ms de p95 (+5 au pic) et un max doublé. JMeter consomme près de 3 fois plus de CPU que k6. Test de causalité (`k6-charge-cpu`) : k6 avec 1 vCPU occupé à côté passe de 18,0 à 25,8 ms de p95 (29,9 au pic), au niveau de JMeter (24,0). La contention CPU suffit donc à expliquer l'écart : le générateur et l'API se partagent la même VM.
-- **Ancien comportement** (`jmeter-reconnexion`, connexion neuve à chaque itération) : spike à 47 ms de p95, avec 4 551 connexions TCP. C'était l'essentiel de l'écart mesuré avant correction.
-- **Chemin réseau** (`k6-hote`) : le même k6, passé par le port publié sur l'hôte, monte à 34,5 ms de p95 au lieu de 18,8. Sur Docker Desktop, le chemin réseau pèse plus que le choix de l'outil : des mesures prises avec deux chemins différents ne se comparent pas.
+- **ramp-up** : environ 1 ms d'écart à chaque répétition.
+- **smoke** : l'écart de p95 vient du démarrage à froid de la JVM (premières requêtes jusqu'à 134 ms au passage 2, rien au passage 3) ; au pic, il tombe à 3 ms.
+- **spike** : à chaque répétition, JMeter mesure 1 à 3 ms de plus que k6 et consomme 1,8 à 3,0 fois plus de CPU (2,3 en médiane). Les deux outils ont des secousses de 1 à 2 s, à l'arrivée des VU ou sur le plateau, qui changent de place d'un passage à l'autre : elles viennent de l'environnement, pas de l'outil.
+- **Ancien comportement** (`jmeter-reconnexion`) : p95 de 140, 156 et 42 ms selon la répétition, contre 31, 22 et 22 ms avec le correctif, pour 5 284 à 5 605 connexions.
+
+Mesures du 4 décembre, encore en JMeter 5.5 sur Java 8 (même protocole) : spike 18,5 contre 21,0 ms, CPU 37 contre 101 % ; reconnexion 47 ms et 4 551 connexions.
+- **Contention CPU** (`k6-charge-cpu`, 4 décembre) : k6 avec 1 vCPU occupé à côté passe de 18,0 à 25,8 ms de p95 (29,9 au pic), au niveau de JMeter (24,0). La contention CPU suffit à expliquer un écart de cet ordre : le générateur et l'API se partagent la même VM.
+- **Chemin réseau** (`k6-hote`, 4 décembre) : le même k6, passé par le port publié sur l'hôte, monte à 34,5 ms de p95 au lieu de 18,8. Sur Docker Desktop, le chemin réseau pèse plus que le choix de l'outil : des mesures prises avec deux chemins différents ne se comparent pas.

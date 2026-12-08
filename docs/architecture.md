@@ -18,7 +18,7 @@ flowchart LR
         subgraph DOCKER["🐳 Docker Compose · réseau interne jmeter_default"]
             subgraph GEN["Générateurs en conteneur · un seul à la fois"]
                 GUI["🖱️ jmeter-gui · noVNC<br/>interface graphique : concevoir"]
-                JM["☕ jmeter<br/>tp-perf/jmeter:5.5<br/>ligne de commande : mesurer"]
+                JM["☕ jmeter<br/>tp-perf/jmeter:5.6.3<br/>ligne de commande : mesurer"]
                 K6C["⚡ grafana/k6<br/>lancé par compare.js"]
             end
             API["🟢 sut-api · Node.js 22<br/>limité à 1 vCPU et 512 Mo<br/>GET /items → 15 ms<br/>POST /transactions → 60 ms<br/>GET /metrics"]
@@ -53,9 +53,9 @@ flowchart LR
 ```
 
 - **En bleu, les générateurs de charge.** k6 peut tourner sur la machine ou en conteneur ; JMeter tourne toujours
-  en conteneur, avec deux variantes de la même image : `jmeter` pour mesurer, `jmeter-gui` pour concevoir les plans
-  dans le navigateur. On ne mesure jamais depuis l'interface graphique : son affichage consommerait du CPU sur la
-  machine qui génère la charge.
+  en conteneur (JMeter 5.6.3 sur Java 17), avec deux images construites par le même Dockerfile et contenant le même
+  JMeter : `jmeter` pour mesurer, `jmeter-gui` pour concevoir les plans dans le navigateur. On ne mesure jamais
+  depuis l'interface graphique : son affichage consommerait du CPU sur la machine qui génère la charge.
 - **En vert, l'API testée.** Ses latences sont fixes et son conteneur est limité à 1 vCPU et 512 Mo : si deux outils
   mesurent des temps différents, l'écart vient de l'outil ou de la machine, pas de l'API.
 - **En orange, l'observabilité.** Prometheus va lui-même chercher les métriques sur `/metrics` (les flèches suivent
@@ -283,11 +283,11 @@ changé.
 | api | `sut-api` | construite depuis `api/` (Node.js 22) | 3000 | API testée |
 | prometheus | `observability-prometheus` | `prom/prometheus:v2.53.0` | 9090 | collecte des métriques toutes les 2 s |
 | grafana | `observability-grafana` | `grafana/grafana:11.0.0` | 30000 (3000 dans le conteneur) | tableau de bord, `admin` / `admin` |
-| jmeter | à la demande | `tp-perf/jmeter:5.5` | aucun | mesure, en ligne de commande |
-| jmeter-gui | à la demande | `tp-perf/jmeter-gui:5.5` | 6080, sur `127.0.0.1` seulement | interface graphique noVNC, sans mot de passe |
+| jmeter | à la demande | `tp-perf/jmeter:5.6.3` | aucun | mesure, en ligne de commande |
+| jmeter-gui | à la demande | `tp-perf/jmeter-gui:5.6.3` | 6080, sur `127.0.0.1` seulement | interface graphique noVNC, sans mot de passe |
 
-Dans l'état actuel du dépôt, Grafana n'a ni source de données ni tableau de bord versionnés : on ajoute la source
-Prometheus (`http://prometheus:9090`) et le tableau de bord à la main, et ils disparaissent avec le conteneur.
+Grafana se configure seul au démarrage : la source Prometheus (`http://prometheus:9090`, uid `prometheus`) et le
+tableau de bord sont lus dans `observability/grafana/`, montés en lecture seule. Ils survivent donc à un `down`.
 
 ## 9. Fichiers clés
 

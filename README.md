@@ -133,7 +133,7 @@ Rien à configurer : au démarrage, Grafana charge automatiquement la source de 
 | Panneau | Requête PromQL | À savoir |
 |---|---|---|
 | Débit (req/s) | `rate(api_http_requests_total[$__rate_interval])` | Fenêtre glissante : les pics très courts sont lissés |
-| Latence moyenne sur 15 s | `increase((api_http_duration_avg_ms * api_http_requests_total)[15s:2s]) / increase(api_http_requests_total[15s])` | Latence moyenne **de la fenêtre en cours**, reconstruite par le calcul |
+| Latence moyenne sur 15 s | `(api_http_duration_avg_ms * api_http_requests_total - api_http_duration_avg_ms offset 15s * api_http_requests_total offset 15s) / ((api_http_requests_total - api_http_requests_total offset 15s) > api_http_requests_total / 100)` | Latence moyenne **de la fenêtre en cours**, reconstruite par le calcul : somme des durées (moyenne cumulée × nombre de requêtes) maintenant moins il y a 15 s, divisée par les requêtes de la fenêtre. Les deux termes sont lus au même instant de collecte. Point masqué si la fenêtre compte moins de 1 % des requêtes cumulées : la moyenne exportée est arrondie au centième |
 | Latence moyenne cumulée | `api_http_duration_avg_ms` | Moyenne **depuis le démarrage** : elle peut baisser pendant un pic. À ne pas utiliser seule |
 
 Astuce : laisser Grafana ouvert (rafraîchissement 5 s) pendant l'exécution d'un scénario.
