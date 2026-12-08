@@ -261,7 +261,7 @@ async function campagne() {
     hote: `${process.platform} ${require('os').cpus().length} CPU logiques`,
     docker: (await exec('docker', ['info', '--format', 'Docker {{.ServerVersion}}, VM {{.NCPU}} vCPU, {{.MemTotal}} o'])).out.trim(),
     k6: (await exec('docker', ['run', '--rm', K6_IMAGE, 'version'])).out.trim().split('\n')[0],
-    jmeter: 'JMeter 5.5 (image tp-perf/jmeter:5.5)', reseau: RESEAU, runs: RUNS,
+    jmeter: 'JMeter 5.6.3, Java 17 (image tp-perf/jmeter:5.6.3)', reseau: RESEAU, runs: RUNS,
   };
   console.log(env);
 
