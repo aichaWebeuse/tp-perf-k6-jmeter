@@ -10,7 +10,7 @@ services:
     build:
       context: .
       target: runner              # étape "runner" du Dockerfile (ligne de commande)
-    image: tp-perf/jmeter:5.5
+    image: tp-perf/jmeter:5.6.3
     profiles: ["runner"]          # ne démarre pas avec "up" : on le lance à la demande avec "run"
     depends_on:
       - api
@@ -19,8 +19,8 @@ services:
       JVM_XMN: "128"
       JVM_XMS: "512"
       JVM_XMX: "1024"
-      # L'image d'origine impose Europe/Amsterdam : rapport HTML et journaux décalés d'une heure
-      # par rapport à Grafana et à l'horloge. Heure du Sénégal par défaut (UTC+0), ou $TZ de l'hôte.
+      # Fuseau du rapport HTML et des journaux : heure du Sénégal par défaut (UTC+0), ou $TZ de l'hôte.
+      # (L'ancienne image de base, justb4/jmeter, imposait Europe/Amsterdam : une heure de décalage.)
       TZ: ${TZ:-Africa/Dakar}
     volumes:
       - ./:/tests                 # JMeter y écrit sous l'identité du propriétaire du dossier (docker-entrypoint.sh)
@@ -32,7 +32,7 @@ services:
     build:
       context: .
       target: gui                 # étape "gui" du Dockerfile = runner + bureau virtuel noVNC
-    image: tp-perf/jmeter-gui:5.5
+    image: tp-perf/jmeter-gui:5.6.3
     profiles: ["gui"]
     depends_on:
       - api

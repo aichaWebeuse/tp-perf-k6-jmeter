@@ -10,7 +10,7 @@ Mêmes scénarios, mêmes seuils et même cible (`sut-api`) que `load-tests/k6/`
 | `plans/ramp-up.jmx` | = `ramp-up.js` : 1 → 10 → 30 → 0 VU en 50 s, pause de 0,5 s |
 | `plans/spike.jmx` | = `spike.js` : 1 → 5 → 80 → 5 → 0 VU en 45 s, `GET /items`, pause de 0,2 s |
 | `docker-compose.yml` | **inclut** `../k6/docker-compose.yml` (même SUT) ; services `jmeter` (profil `runner`) et `jmeter-gui` (profil `gui`) |
-| `Dockerfile` | JMeter 5.5 + plugin *Custom Thread Groups* ; étape `runner` (ligne de commande) et étape `gui` (noVNC) construite par-dessus |
+| `Dockerfile` | JMeter 5.6.3 sur Java 17 (Eclipse Temurin 17.0.21) + plugin *Custom Thread Groups* ; étape `runner` (ligne de commande, base Alpine) et étape `gui` (noVNC, base Ubuntu) qui reprend le JMeter du runner |
 | `docker-entrypoint.sh` | Lance JMeter sous l'identité du propriétaire du dossier monté (fichiers non-root sous Linux) |
 | `gui/start-gui.sh` | Bureau virtuel (Xvfb, fluxbox, x11vnc, noVNC) puis GUI JMeter |
 | `user.properties` | Connexions conservées entre itérations, percentiles p90/p95/p99 sur tous les échantillons, APDEX |
@@ -35,6 +35,7 @@ powershell -ExecutionPolicy Bypass -File load-tests\jmeter\run.ps1 smoke
 Scénarios disponibles : `smoke`, `ramp-up` et `spike`.
 
 Le rapport est généré dans `load-tests/jmeter/reports/<scenario>-<date>/index.html`, les résultats bruts dans `results/` (`.jtl` = un échantillon par ligne, `.log` = journal JMeter).
+Au démarrage, JMeter 5.6.3 affiche des lignes `WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated…` : elles viennent de son propre fichier de journalisation (`bin/log4j2.xml`) et sont sans conséquence.
 Grafana : http://localhost:30000 (admin/admin) · Prometheus : http://localhost:9090
 
 Sous Linux, les fichiers de `results/` et `reports/` appartiennent à l'utilisateur qui lance le script, pas à root : le conteneur prend l'identité du propriétaire du dossier monté (`docker-entrypoint.sh`). Ils se suppriment donc sans `sudo`.
@@ -52,13 +53,13 @@ Puis ouvrir http://localhost:6080/vnc.html?autoconnect=true&resize=scale. Le pla
 - PowerShell : `$env:PLAN="spike"; docker compose -f load-tests/jmeter/docker-compose.yml --profile gui up --build jmeter-gui`
 - bash : `PLAN=spike docker compose -f load-tests/jmeter/docker-compose.yml --profile gui up --build jmeter-gui`
 
-La GUI utilise **la même installation** que la ligne de commande (même JMeter, même plugin, même JVM) et les mêmes propriétés (`-q user.properties`) ; elle vise `sut-api`. Fermer JMeter arrête le conteneur. Le port 6080 n'est publié que sur `127.0.0.1` (le VNC n'a pas de mot de passe).
+La GUI utilise **le même JMeter et le même plugin** que la ligne de commande (copiés depuis l'étape `runner`), la même version de Java et les mêmes propriétés (`-q user.properties`) ; elle vise `sut-api`. Seule la base change : Temurin pour Alpine est livré sans bibliothèque d'affichage (`libawt_xawt.so`), la GUI tourne donc sur Temurin pour Ubuntu. Fermer JMeter arrête le conteneur. Le port 6080 n'est publié que sur `127.0.0.1` (le VNC n'a pas de mot de passe).
 
 À savoir :
 - **La GUI sert à concevoir et vérifier, pas à mesurer.** Les écouteurs qui affichent les résultats en direct consomment du CPU sur la machine de charge. Les mesures se font en ligne de commande (`-n`), avec `run.sh` / `run.ps1`.
 - **Lancer un test depuis la GUI réécrit le `.jmx`** (enregistrement automatique avant exécution, `save_automatically_before_run`). Le contenu ne change pas, mais JMeter le réécrit dans son format : relire `git diff` avant de committer.
 
-Alternative sans Docker : installer JMeter 5.5+, le [Plugins Manager](https://jmeter-plugins.org/install/Install/) et le plugin **Custom Thread Groups**, lancer l'API (`docker compose -f load-tests/k6/docker-compose.yml up -d`), puis `jmeter -q user.properties -t plans/spike.jmx` depuis ce dossier (cible par défaut : `localhost:3000`). Sans `-q user.properties`, ramp-up et spike rouvrent une connexion TCP à chaque itération (voir ci-dessous).
+Alternative sans Docker : installer Java 17 ou plus et JMeter 5.6.3, le [Plugins Manager](https://jmeter-plugins.org/install/Install/) et le plugin **Custom Thread Groups**, lancer l'API (`docker compose -f load-tests/k6/docker-compose.yml up -d`), puis `jmeter -q user.properties -t plans/spike.jmx` depuis ce dossier (cible par défaut : `localhost:3000`). Sans `-q user.properties`, ramp-up et spike rouvrent une connexion TCP à chaque itération (voir ci-dessous).
 
 ## Correspondance k6 → JMeter
 
@@ -133,7 +134,7 @@ Résultats dans `results/compare-<date>/` : `tableau.md` (le tableau à reporter
 
 ### Résultats obtenus (4 décembre 2026)
 
-Windows 10, 8 CPU logiques, Docker Desktop (VM de 4 vCPU), k6 2.4.0, JMeter 5.5. Trois répétitions, médianes ; temps hors établissement de connexion. Valables pour cette machine : à refaire sur toute autre.
+Windows 10, 8 CPU logiques, Docker Desktop (VM de 4 vCPU), k6 2.4.0, JMeter 5.5 sur Java 8 (avant le passage à 5.6.3 sur Java 17). Trois répétitions, médianes ; temps hors établissement de connexion. Valables pour cette machine : à refaire sur toute autre.
 
 | Scénario | Mesure | k6 | JMeter |
 |---|---|---|---|
